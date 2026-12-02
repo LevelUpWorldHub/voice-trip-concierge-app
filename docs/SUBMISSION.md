@@ -1,6 +1,6 @@
 # Submission notes
 
-Owner: Mark Yukhimets, Level Up Inc.  
+Owner: Mark Yukhimets, Level Up LLC  
 Product: Voice Trip Concierge.  
 Built during the submission window (first commit 13 November 2026). There is no pre-existing public app to disclose.  
 License: Apache-2.0 in `LICENSE` at the repository root.  

@@ -4,7 +4,7 @@ Target length: about 1 minute 45 seconds. Record the desktop browser, with the m
 
 ## 0:00–0:12 Title
 
-Show the header: Voice Trip Concierge, Level Up Inc, Mark Yukhimets. Point at the badge. With no Firebase key it says **Deterministic fallback**. If Firebase and Chrome Nano are set up, say you will send one line and the badge will switch to on-device or cloud with a latency.
+Show the header: Voice Trip Concierge, Level Up LLC, Mark Yukhimets. Point at the badge. With no Firebase key it says **Deterministic fallback**. If Firebase and Chrome Nano are set up, say you will send one line and the badge will switch to on-device or cloud with a latency.
 
 ## 0:12–0:28 Sample with problems already in it
 

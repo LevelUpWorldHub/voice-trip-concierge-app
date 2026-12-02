@@ -383,7 +383,7 @@ export function ConciergeApp() {
     <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
       <header className="flex flex-col gap-3 border-b pb-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1">
-          <p className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Level Up Inc · Mark Yukhimets</p>
+          <p className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Level Up LLC · Mark Yukhimets</p>
           <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">Voice Trip Concierge</h1>
           <p className="max-w-xl text-sm text-muted-foreground">
             The watch notices a closed door, rain, or a long drive and proposes one swap. You approve it with a tap. The rest of the day stays.

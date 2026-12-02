@@ -16,7 +16,7 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: "Voice Trip Concierge",
-  description: "Autonomous voice and typed trip planner by Mark Yukhimets, Level Up Inc. Hybrid Firebase AI Logic, open map data, and one-tap approvals.",
+  description: "Autonomous voice and typed trip planner by Mark Yukhimets, Level Up LLC. Hybrid Firebase AI Logic, open map data, and one-tap approvals.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,6 @@
 /**
  * Validates a published agent network before any model call.
- * Apache-2.0 © 2026 Mark Yukhimets, Level Up Inc.
+ * Apache-2.0 © 2026 Mark Yukhimets, Level Up LLC.
  */
 
 export function isHttpUrl(value) {

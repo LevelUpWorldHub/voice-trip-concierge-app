@@ -1,6 +1,6 @@
 import { unstable_rethrow } from "next/navigation";
 
-export const USER_AGENT = "VoiceTripConcierge/1.0 (Level Up Inc; educational hackathon demo)";
+export const USER_AGENT = "VoiceTripConcierge/1.0 (Level Up LLC; educational hackathon demo)";
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Request failed";
