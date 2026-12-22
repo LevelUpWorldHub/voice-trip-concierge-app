@@ -1,0 +1,58 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: chat completions probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: install
+        run: npm ci
+      - name: probe publisher-funded router
+        env:
+          UPTIME_DRY_RUN: "false"
+          UPTIME_TARGET_URL: https://voicetrip.tech/api/agent-router/v1/chat/completions
+          UPTIME_TIMEOUT_MS: "15000"
+          UPTIME_LOG_PATH: uptime-probe.jsonl
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          UPTIME_ALERT_EMAIL_TO: ${{ secrets.UPTIME_ALERT_EMAIL_TO }}
+          UPTIME_ALERT_EMAIL_FROM: ${{ secrets.UPTIME_ALERT_EMAIL_FROM }}
+          UPTIME_ALERT_WEBHOOK_URL: ${{ secrets.UPTIME_ALERT_WEBHOOK_URL }}
+          UPTIME_ALERT_WEBHOOK_SECRET: ${{ secrets.UPTIME_ALERT_WEBHOOK_SECRET }}
+          UPTIME_SMTP_HOST: ${{ secrets.UPTIME_SMTP_HOST }}
+          UPTIME_SMTP_PORT: ${{ secrets.UPTIME_SMTP_PORT }}
+          UPTIME_SMTP_USER: ${{ secrets.UPTIME_SMTP_USER }}
+          UPTIME_SMTP_PASS: ${{ secrets.UPTIME_SMTP_PASS }}
+          UPTIME_SMTP_FROM: ${{ secrets.UPTIME_SMTP_FROM }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          UPTIME_ALERT_SMS_TO: ${{ secrets.UPTIME_ALERT_SMS_TO }}
+        run: npm run uptime
+      - name: upload probe log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uptime-probe-log
+          path: uptime-probe.jsonl
+          if-no-files-found: ignore
