@@ -132,7 +132,11 @@ export function createEngine(options) {
     const messages = [{ role: "user", content: typeof inquiry === "string" ? inquiry : JSON.stringify(inquiry) }];
     for (let turn = 0; turn < 6; turn += 1) {
       const result = await llm({ agent, messages, tools: specs });
-      const calls = result.toolCalls || [];
+      const calls = (result.toolCalls || []).map((call, index) => ({
+        id: call.id || `call_${state.invocations}_${turn}_${index}`,
+        name: call.name,
+        arguments: call.arguments,
+      }));
       if (!calls.length) return result.content || "";
       messages.push({ role: "assistant", content: result.content || "", toolCalls: calls });
       for (const call of calls) {
@@ -143,7 +147,7 @@ export function createEngine(options) {
           ok: !output.isError,
           detail: output.content.slice(0, 240),
         });
-        messages.push({ role: "tool", name: call.name, content: output.content });
+        messages.push({ role: "tool", name: call.name, tool_call_id: call.id, content: output.content });
       }
     }
     throw new Error("Agent loop exceeded its turn limit.");

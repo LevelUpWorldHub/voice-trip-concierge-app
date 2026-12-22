@@ -13,18 +13,28 @@ export async function runOnlyWhenExtraAiEnabled(
   return true;
 }
 
-/** Picks the deterministic router unless extra AI is on and a key is present. */
+/** Uses the visitor's OpenAI-compatible router only when they saved a key. */
 export async function selectBrowserRouter<T>(options: {
-  enabled: boolean;
   hasKey: boolean;
-  deterministic: () => T;
+  publisher: () => T;
   compatible: () => T;
 }): Promise<T> {
-  let chosen = options.deterministic();
-  await runOnlyWhenExtraAiEnabled(options.enabled && options.hasKey, async () => {
-    chosen = options.compatible();
-  });
-  return chosen;
+  return options.hasKey ? options.compatible() : options.publisher();
+}
+
+/** Local, preview, and non-production hosts call the same-origin publisher router. */
+export function publisherRouterBaseUrl(
+  manifestBaseUrl: string | undefined,
+  hostname: string | undefined = typeof window === "undefined" ? undefined : window.location.hostname,
+): string {
+  const host = (hostname || "").toLowerCase();
+  if (!host || host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".vercel.app")) {
+    return "/api/agent-router/v1";
+  }
+  if (host === "voicetrip.tech" || host === "www.voicetrip.tech") {
+    return (manifestBaseUrl || "https://voicetrip.tech/api/agent-router/v1").replace(/\/$/, "");
+  }
+  return "/api/agent-router/v1";
 }
 
 export function grokHealthRow(

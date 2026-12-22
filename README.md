@@ -25,8 +25,8 @@ npm run build
 - A revision such as “swap the art museum for a market” changes that stop and leaves the rest.
 - The watch tab checks opening hours, precipitation, and legs longer than 40 minutes.
 - **Load Seattle sample** is a labeled snapshot for demos and for when live service data is missing. Day one is today, so the morning check can appear. If you asked for another city, the sample does not pretend to be that city.
-- Grok and bring-your-own-key are off unless `NEXT_PUBLIC_ENABLE_EXTRA_AI=true`. The hackathon build does not call them.
-- **Agents** runs the published agent network in the browser on the deterministic router.
+- Grok city pulse stays off unless `NEXT_PUBLIC_ENABLE_EXTRA_AI=true`.
+- **Agents** runs the published agent network in the browser on the publisher-funded router at `/api/agent-router/v1`. Visitors may still save an optional BYOK key, which is sent only to the router URL they enter.
 
 ## Environment
 
@@ -44,8 +44,9 @@ Vercel env vars:
 - `NEXT_PUBLIC_FIREBASE_CLOUD_MODEL`
 - `NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN` (local debug only; leave unset on Vercel)
 - `NEXT_PUBLIC_ENABLE_EXTRA_AI` (leave unset for the hackathon build)
-- `XAI_API_KEY` (unused unless the extra-AI flag is true)
+- `XAI_API_KEY` (city pulse unless the extra-AI flag is true; also accepted by the Agents router)
 - `XAI_MODEL` (unused unless the extra-AI flag is true)
+- `AGENT_ROUTER_API_KEY` (preferred server key for the publisher-funded Agents router)
 
 `vercel.json` marks the project as Next.js and publishes CORS on the agent-network JSON files. `npm run build` is the production build.
 

@@ -8,12 +8,13 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { tripActions } from "@/public/runtime/trip-actions.js";
-import { extraAiEnabled, selectBrowserRouter } from "@/lib/feature-flags";
-import { createDeterministicLlm, createEngine, createOpenAICompatibleLlm } from "@/public/runtime/index.js";
+import { publisherRouterBaseUrl, selectBrowserRouter } from "@/lib/feature-flags";
+import { createEngine, createOpenAICompatibleLlm } from "@/public/runtime/index.js";
 
 type Byok = { baseUrl: string; model: string; apiKey: string };
 
 const STORAGE_KEY = "vtc-byok";
+const PUBLISHER_LABEL = "Router: Publisher-funded live router (/api/agent-router/v1)";
 
 type Consent = { origin: string; purpose: string; resolve: (allowed: boolean) => void };
 type Confirm = { name: string; arguments: unknown; origin: string; resolve: (allowed: boolean) => void };
@@ -38,16 +39,18 @@ export function AgentPanel({
   const [byok, setByok] = useState<Byok>({ baseUrl: "https://api.x.ai/v1", model: "grok-4.7", apiKey: "" });
   const [consent, setConsent] = useState<Consent | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [routerLabel, setRouterLabel] = useState("Deterministic on-page router");
+  const [routerLabel, setRouterLabel] = useState(PUBLISHER_LABEL);
 
   useEffect(() => {
-    if (!extraAiEnabled()) return;
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) return;
     queueMicrotask(() => {
       try {
         const parsed = JSON.parse(stored) as Byok;
-        if (parsed.baseUrl && parsed.model) setByok(parsed);
+        if (parsed.baseUrl && parsed.model && parsed.apiKey) {
+          setByok(parsed);
+          setRouterLabel(`Router: BYOK (${parsed.baseUrl})`);
+        }
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -57,17 +60,17 @@ export function AgentPanel({
   function saveByok() {
     if (!byok.apiKey.trim()) {
       window.localStorage.removeItem(STORAGE_KEY);
-      setRouterLabel("Deterministic on-page router");
+      setRouterLabel(PUBLISHER_LABEL);
       return;
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(byok));
-    setRouterLabel(`BYOK ${byok.model}`);
+    setRouterLabel(`Router: BYOK (${byok.baseUrl})`);
   }
 
   function clearByok() {
     window.localStorage.removeItem(STORAGE_KEY);
     setByok((current) => ({ ...current, apiKey: "" }));
-    setRouterLabel("Deterministic on-page router");
+    setRouterLabel(PUBLISHER_LABEL);
   }
 
   async function runNetwork() {
@@ -75,14 +78,20 @@ export function AgentPanel({
     try {
       const response = await fetch("/voice_trip_concierge.network.json");
       const linksResponse = await fetch("/links.json");
+      const manifestResponse = await fetch("/agent-manifest.json");
       const network = await response.json();
       const links = await linksResponse.json();
+      const manifest = await manifestResponse.json();
       const stored = window.localStorage.getItem(STORAGE_KEY);
       const profile = stored ? (JSON.parse(stored) as Byok) : null;
+      const publisherBase = publisherRouterBaseUrl(manifest?.llm_router?.base_url);
       const llm = await selectBrowserRouter({
-        enabled: extraAiEnabled(),
         hasKey: Boolean(profile?.apiKey),
-        deterministic: () => createDeterministicLlm(),
+        publisher: () =>
+          createOpenAICompatibleLlm({
+            baseUrl: publisherBase,
+            model: "default",
+          }),
         compatible: () =>
           createOpenAICompatibleLlm({
             baseUrl: profile!.baseUrl,
@@ -96,6 +105,7 @@ export function AgentPanel({
         origin: window.location.origin,
         links: links.networks.voice_trip_concierge,
         llm,
+        limits: { maxMs: 120000 },
         actions: tripActions.map((action: { name: string; effect: string; description: string; parameters: object }) => ({
           ...action,
           handler: async (args: { request?: string; proposalId?: string }) => {
@@ -122,33 +132,46 @@ export function AgentPanel({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div id="agents-panel" className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle>Browser agent network</CardTitle>
           <CardDescription>
             This panel runs <span className="font-medium text-foreground">/runtime/index.js</span> against the published
-            network. Router: {extraAiEnabled() ? routerLabel : "Deterministic on-page router"}. Inference for the trip stays on Firebase AI Logic.
+            network. {routerLabel}. Inference for the trip stays on Firebase AI Logic.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="agent-prompt">Ask the front desk</FieldLabel>
-              <Input id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
-            </Field>
-          </FieldGroup>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={runNetwork} disabled={busy}>
-              {busy ? "Running" : "Run network"}
-            </Button>
-            <Button variant="outline" render={<a href="/agent-manifest.json" target="_blank" rel="noreferrer" />}>
-              Manifest
-            </Button>
-            <Button variant="outline" render={<a href="/voice_trip_concierge.network.json" target="_blank" rel="noreferrer" />}>
-              Network JSON
-            </Button>
-          </div>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runNetwork();
+            }}
+          >
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="agent-prompt">Ask the front desk</FieldLabel>
+                <Input
+                  id="agent-prompt"
+                  data-agent-check="input"
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                />
+              </Field>
+            </FieldGroup>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" data-agent-check="send" disabled={busy}>
+                {busy ? "Running" : "Run network"}
+              </Button>
+              <Button type="button" variant="outline" render={<a href="/agent-manifest.json" target="_blank" rel="noreferrer" />}>
+                Manifest
+              </Button>
+              <Button type="button" variant="outline" render={<a href="/voice_trip_concierge.network.json" target="_blank" rel="noreferrer" />}>
+                Network JSON
+              </Button>
+            </div>
+          </form>
           <p className="text-sm text-muted-foreground">{output}</p>
           <ScrollArea className="h-36 rounded-lg border">
             <ul className="flex flex-col gap-2 p-3 text-xs">
@@ -162,12 +185,12 @@ export function AgentPanel({
           </ScrollArea>
         </CardContent>
       </Card>
-      {extraAiEnabled() ? (
       <Card data-testid="byok-card">
         <CardHeader>
           <CardTitle>Bring your own model</CardTitle>
           <CardDescription>
-            Optional. Leave the key blank to keep the free on-page router. Delete removes the saved profile from this browser.
+            Optional. Leave the key blank to keep the publisher-funded router. The key is sent only to the router URL you
+            enter. Delete removes the saved profile from this browser.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -182,16 +205,26 @@ export function AgentPanel({
             </Field>
             <Field>
               <FieldLabel htmlFor="byok-key">API key</FieldLabel>
-              <Input id="byok-key" type="password" autoComplete="off" value={byok.apiKey} onChange={(event) => setByok({ ...byok, apiKey: event.target.value })} />
+              <Input
+                id="byok-key"
+                data-agent-check="key"
+                type="password"
+                autoComplete="off"
+                value={byok.apiKey}
+                onChange={(event) => setByok({ ...byok, apiKey: event.target.value })}
+              />
             </Field>
           </FieldGroup>
         </CardContent>
         <CardFooter className="gap-2">
-          <Button onClick={saveByok}>Save in this browser</Button>
-          <Button variant="outline" onClick={clearByok}>Delete saved key</Button>
+          <Button data-agent-check="key-save" onClick={saveByok}>
+            Save in this browser
+          </Button>
+          <Button variant="outline" onClick={clearByok}>
+            Delete saved key
+          </Button>
         </CardFooter>
       </Card>
-      ) : null}
       <Dialog open={Boolean(consent)} onOpenChange={(open) => { if (!open && consent) { consent.resolve(false); setConsent(null); } }}>
         <DialogContent>
           <DialogHeader>

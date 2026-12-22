@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runCityPulse } from "@/lib/city-pulse";
-import { extraAiEnabled, grokHealthRow, runOnlyWhenExtraAiEnabled, selectBrowserRouter } from "@/lib/feature-flags";
+import { extraAiEnabled, grokHealthRow, publisherRouterBaseUrl, runOnlyWhenExtraAiEnabled, selectBrowserRouter } from "@/lib/feature-flags";
 
 describe("extra AI flag", () => {
   it("is on only for the exact string true", () => {
@@ -19,38 +19,38 @@ describe("extra AI flag", () => {
     expect(call).toHaveBeenCalledOnce();
   });
 
-  it("does not construct the OpenAI-compatible router when extra AI is off", async () => {
-    const deterministic = vi.fn(() => "local");
+  it("uses the publisher-funded router when the visitor has not saved a key", async () => {
+    const publisher = vi.fn(() => "publisher");
     const compatible = vi.fn(() => "byok");
     const chosen = await selectBrowserRouter({
-      enabled: false,
-      hasKey: true,
-      deterministic,
+      hasKey: false,
+      publisher,
       compatible,
     });
-    expect(chosen).toBe("local");
-    expect(deterministic).toHaveBeenCalledOnce();
+    expect(chosen).toBe("publisher");
+    expect(publisher).toHaveBeenCalledOnce();
     expect(compatible).not.toHaveBeenCalled();
   });
 
-  it("constructs the OpenAI-compatible router only when the flag and a key are both set", async () => {
+  it("uses the visitor router only when a key is present", async () => {
     const compatible = vi.fn(() => "byok");
-    const missingKey = await selectBrowserRouter({
-      enabled: true,
-      hasKey: false,
-      deterministic: () => "local",
-      compatible,
-    });
-    expect(missingKey).toBe("local");
-    expect(compatible).not.toHaveBeenCalled();
     const chosen = await selectBrowserRouter({
-      enabled: true,
       hasKey: true,
-      deterministic: () => "local",
+      publisher: () => "publisher",
       compatible,
     });
     expect(chosen).toBe("byok");
     expect(compatible).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the publisher router on the same origin for local and preview hosts", () => {
+    expect(publisherRouterBaseUrl("https://voicetrip.tech/api/agent-router/v1", "localhost")).toBe("/api/agent-router/v1");
+    expect(publisherRouterBaseUrl("https://voicetrip.tech/api/agent-router/v1", "voice-trip-concierge-app.vercel.app")).toBe(
+      "/api/agent-router/v1",
+    );
+    expect(publisherRouterBaseUrl("https://voicetrip.tech/api/agent-router/v1", "voicetrip.tech")).toBe(
+      "https://voicetrip.tech/api/agent-router/v1",
+    );
   });
 
   it("omits the Grok health row when extra AI is off", () => {

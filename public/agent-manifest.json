@@ -20,10 +20,9 @@
     }
   ],
   "llm_router": {
-    "base_url": "",
-    "mock": true,
-    "byok_router": "",
-    "note": "The default router is on-page and deterministic, so the host pays nothing. Visitors may bring an OpenAI-compatible router, model, and key. The main trip screen uses Firebase AI Logic hybrid inference for intent and narration when that project is configured."
+    "base_url": "https://voicetrip.tech/api/agent-router/v1",
+    "publisher_funded": true,
+    "mock": false
   },
   "allowed_peers": [],
   "peer_policy": {
