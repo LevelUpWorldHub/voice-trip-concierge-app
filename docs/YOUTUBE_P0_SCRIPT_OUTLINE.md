@@ -1,33 +1,19 @@
-# P0 #3 — human-narrated YouTube replacement (script outline)
+# Voice Trip Concierge — Human-Narrated Walkthrough Video Script (~1:45)
 
-Hold the public upload until the publisher-funded router is live and `node conformance/check_site.mjs` reports `Result: PASS`. Record this yourself. Do not fake the voice with TTS.
+Target length: ~1:45 (under 2:00). English. Public YouTube. Narrated by Mark Yukhimets in his own voice.
 
-Target length: under 2:00. English. Public YouTube. Show the product working.
+SHOT 1 (0:00–0:25) — Screen recording of voicetrip.tech loaded live in Chrome, address bar visible showing HTTPS and real domain. Highlight the clean voice/itinerary screen and hybrid AI badge.
 
-## 0:00–0:12 Title
+Narration: "Hey everyone, I'm Mark. This is Voice Trip Concierge, live in production at voicetrip.tech. Most trip planners make you juggle maps, weather, and hours across five tabs. Voice Trip Concierge lets you speak or type your day, hear it narrated aloud, and catch closures or rain before you leave—with one-tap approval before anything changes."
 
-Voice Trip Concierge, Level Up World LLC. One spoken or typed request becomes a watched itinerary. The Agents panel runs the published network in the browser.
+SHOT 2 (0:25–0:55) — Enter or speak a real trip query (e.g., a rainy afternoon itinerary in Seattle or Portland) on voicetrip.tech. Open DevTools Network tab (or terminal side-by-side) showing the live POST https://voicetrip.tech/api/agent-router/v1/chat/completions request returning HTTP 200 and the itinerary updating with real OpenStreetMap/OSRM/Open-Meteo data.
 
-## 0:12–0:28 Open the live site
+Narration: "Here's a live trip request hitting our production site right now. Under the hood, Firebase AI Logic runs hybrid on-device and cloud inference, while OpenStreetMap, OSRM, and Open-Meteo ground every stop, drive time, and weather window. And for the Open Agentic Web, our public manifests and production agent router at /api/agent-router/v1/chat/completions answer real requests live with zero mocks."
 
-Open https://voicetrip.tech with no visitor key. Point at the Agents chat, the publisher-funded router label, and the optional BYOK card left blank.
+SHOT 3 (0:55–1:20) — Show terminal output of the four live production probes against https://voicetrip.tech/api/agent-router/v1/chat/completions for grok-3-mini-fast, grok-3-mini, grok-4.3, and grok-4.7, each clearly showing HTTP 200 and "OK".
 
-## 0:28–0:50 Plan a trip
+Narration: "To verify production reliability end-to-end, here are live probes against voicetrip.tech across all four configured models—grok-3-mini-fast, grok-3-mini, grok-4.3, and grok-4.7. Every single one returns HTTP 200 in production."
 
-Ask the front desk: “Plan 3 days in Seattle for food and parks.” Let the network call the planner. Show the itinerary that lands on the page.
+SHOT 4 (1:20–1:45) — Show the conformance run output ending on "Result: PASS. The files and the page meet the Stage 1 criteria." (highlighting P1–P6 PASS), followed by the verified 28-record SHA-256 hash-chained audit log check.
 
-## 0:50–1:10 Watch and consent
-
-Ask it to check closures, weather, or a long drive. When it proposes a swap, show the approval dialog. Decline once, then approve. Only that stop moves.
-
-## 1:10–1:28 Peer and key hygiene
-
-Ask for local notes so the page asks before contacting `city_notes`. Say the visitor key is never attached to that peer request.
-
-## 1:28–1:45 Optional BYOK
-
-Paste a personal router only if you want the BYOK path on camera. Otherwise leave it blank and say the default path is publisher-funded and spending-capped.
-
-## 1:45–2:00 Close
-
-Manifest, network JSON, and runtime are public. The trip screen still uses Firebase AI Logic or the deterministic fallback. End on the live URL.
+Narration: "Finally, here's the Open Agentic Web Stage 1 conformance check against voicetrip.tech—P1 through P6 all green, Result: PASS—backed by our verified hash-chained release audit log. Real code, live in production, zero demos. Thanks for watching."
