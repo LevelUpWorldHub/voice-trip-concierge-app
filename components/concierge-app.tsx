@@ -677,41 +677,44 @@ export function ConciergeApp() {
             ))}
           </TabsContent>
           <TabsContent value="agents">
-            <AgentPanel
-              onRead={() => (itineraryRef.current ? narrateItinerary(itineraryRef.current) : "No trip is on the page yet.")}
-              onPropose={() => {
-                const current = itineraryRef.current;
-                if (!current) return "No trip to inspect.";
-                const next = inspectItinerary(current, catalogRef.current, routeFor(current));
-                setProposals(next);
-                return next.length ? next.map((proposal) => proposal.detail).join(" ") : "No swaps proposed.";
-              }}
-              onApply={async (proposalId) => {
-                const proposal = proposalsRef.current.find((item) => item.id === proposalId) || proposalsRef.current[0];
-                if (!proposal) return "There is no pending swap.";
-                approve(proposal);
-                return `Applied ${proposal.replacement.name}.`;
-              }}
-              onRevise={async (text) => {
-                const current = itineraryRef.current;
-                if (!current) return "Plan a trip before revising a stop.";
-                const result = reviseByText(current, text, catalogRef.current, routeFor(current));
-                setItinerary(result.itinerary);
-                setProposals(inspectItinerary(result.itinerary, catalogRef.current, routeFor(result.itinerary)));
-                return result.message;
-              }}
-              onPlan={async (text) => {
-                const local = interpretText(text);
-                if (local.kind !== "plan") return local.question || "I need a city, days, and interests.";
-                const assembled = await assembleTrip(local.partial as TripRequest);
-                applyAssembled(assembled);
-                setPartial(local.partial);
-                return narrateItinerary(assembled.itinerary);
-              }}
-            />
+            <p className="text-sm text-muted-foreground">
+              The published agent network is ready below. Ask the front desk without a visitor key.
+            </p>
           </TabsContent>
         </Tabs>
       </div>
+      <AgentPanel
+        onRead={() => (itineraryRef.current ? narrateItinerary(itineraryRef.current) : "No trip is on the page yet.")}
+        onPropose={() => {
+          const current = itineraryRef.current;
+          if (!current) return "No trip to inspect.";
+          const next = inspectItinerary(current, catalogRef.current, routeFor(current));
+          setProposals(next);
+          return next.length ? next.map((proposal) => proposal.detail).join(" ") : "No swaps proposed.";
+        }}
+        onApply={async (proposalId) => {
+          const proposal = proposalsRef.current.find((item) => item.id === proposalId) || proposalsRef.current[0];
+          if (!proposal) return "There is no pending swap.";
+          approve(proposal);
+          return `Applied ${proposal.replacement.name}.`;
+        }}
+        onRevise={async (text) => {
+          const current = itineraryRef.current;
+          if (!current) return "Plan a trip before revising a stop.";
+          const result = reviseByText(current, text, catalogRef.current, routeFor(current));
+          setItinerary(result.itinerary);
+          setProposals(inspectItinerary(result.itinerary, catalogRef.current, routeFor(result.itinerary)));
+          return result.message;
+        }}
+        onPlan={async (text) => {
+          const local = interpretText(text);
+          if (local.kind !== "plan") return local.question || "I need a city, days, and interests.";
+          const assembled = await assembleTrip(local.partial as TripRequest);
+          applyAssembled(assembled);
+          setPartial(local.partial);
+          return narrateItinerary(assembled.itinerary);
+        }}
+      />
       <div
         id="demo-caption"
         data-testid="demo-caption"

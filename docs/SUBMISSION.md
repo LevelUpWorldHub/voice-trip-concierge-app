@@ -80,6 +80,6 @@ Set these in the Vercel project. Leave secrets empty if you only need the no-key
 Contest: https://cognizant-agenticweb.devpost.com/  
 Spec: https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md
 
-Published with CORS: `/agent-manifest.json`, `/voice_trip_concierge.network.json`, `/city_notes.network.json`, `/links.json`, `/runtime/index.js`. The Agents tab runs that network in the browser on the deterministic router. For the #BuildHybridAI build, the bring-your-own-key form is hidden and `createOpenAICompatibleLlm` is not called. Set `NEXT_PUBLIC_ENABLE_EXTRA_AI=true` only if you intentionally leave the hackathon inference rule.
+Published with CORS: `/agent-manifest.json`, `/voice_trip_concierge.network.json`, `/city_notes.network.json`, `/links.json`, `/runtime/index.js`. The Agents panel runs that network in the browser on the publisher-funded router at `/api/agent-router/v1`. Optional BYOK remains available; a visitor key is sent only to the router URL they choose. Do not paste the replacement Devpost copy until that router is live and `node conformance/check_site.mjs` reports PASS.
 
 Intent and narration in the main screen go through Firebase AI Logic when configured, and through the deterministic parser when that config is absent.
