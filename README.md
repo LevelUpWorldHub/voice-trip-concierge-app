@@ -16,7 +16,10 @@ Open the printed URL. No API keys are required. Without Firebase or xAI credenti
 ```bash
 npm test
 npm run build
+npm run uptime
 ```
+
+`npm run uptime` posts a tiny chat completion to the live Agents router. Local runs default to `UPTIME_DRY_RUN=true`. See `docs/UPTIME.md` for the 5-minute GitHub Actions schedule and the email/SMS secrets that do not depend on xAI.
 
 ## What the screen does
 
@@ -49,6 +52,8 @@ Vercel env vars:
 - `AGENT_ROUTER_API_KEY` (preferred server key for the publisher-funded Agents router)
 - `PREFLIGHT_DRY_RUN` (default dry-run outside production; live probes run in production unless this is `true`)
 - `PREFLIGHT_ALERT_WEBHOOK_URL` (optional non-xAI alert hook; dry-run logs the alert instead of sending it)
+
+Uptime alerts, independent of xAI, use GitHub Actions secrets listed in `docs/UPTIME.md`: `RESEND_API_KEY`, `UPTIME_ALERT_EMAIL_TO`, `UPTIME_ALERT_EMAIL_FROM`, SMTP/`UPTIME_ALERT_WEBHOOK_URL`, and/or Twilio SMS vars.
 
 `vercel.json` marks the project as Next.js and publishes CORS on the agent-network JSON files. `npm run build` is the production build.
 

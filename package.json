@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "uptime": "tsx scripts/uptime-probe.ts",
     "demo": "playwright test e2e/demo.spec.ts"
   },
   "dependencies": {
@@ -36,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.12"
   },
