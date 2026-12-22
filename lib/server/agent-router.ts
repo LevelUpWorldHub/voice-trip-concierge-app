@@ -1,9 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
+import {
+  beginPreflight,
+  callWithDelayRecognition,
+  DelayEscalationError,
+  finishPreflightFailure,
+  finishPreflightSuccess,
+  resetPreflightState,
+} from "@/lib/server/preflight";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Idempotency-Key, X-Task-Id, X-Task-Type, X-Session-Id, X-Pipeline-Id",
 };
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -58,6 +67,7 @@ export function resetAgentRouterState(): void {
   dailyTokensUsed = 0;
   dailyUsdUsed = 0;
   dailyKey = utcDayKey();
+  resetPreflightState();
 }
 
 export function corsHeaders(extra?: HeadersInit): Headers {
@@ -119,11 +129,47 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
     return jsonError(429, "Daily publisher-funded budget exhausted; please configure BYOK.", "budget_exceeded");
   }
 
-  const model = resolveModel(body.model);
+  const requestedModel = resolveModel(body.model);
   const maxTokens = clampMaxTokens(body.max_tokens);
+  const upstreamBase = (process.env.AGENT_ROUTER_UPSTREAM_URL || DEFAULT_UPSTREAM).replace(/\/$/, "");
+  const preflight = await beginPreflight({
+    request,
+    messages,
+    model: requestedModel,
+    allowedModels: allowedModels(),
+    maxTokens,
+    tools: body.tools,
+    apiKey,
+    upstreamBase,
+    fetchImpl,
+    ipHash,
+  });
+
+  switch (preflight.kind) {
+    case "replay": {
+      const headers = corsHeaders({
+        ...preflight.cached.headers,
+        "X-Preflight-Task-Id": preflight.taskId,
+        "X-Preflight-Ledger": "replay",
+      });
+      return Response.json(preflight.cached.body, { status: preflight.cached.status, headers });
+    }
+    case "halt":
+      return jsonError(preflight.status, preflight.message, preflight.type, {
+        "X-Preflight-Task-Id": preflight.taskId,
+      });
+    case "proceed":
+      break;
+    default: {
+      const exhaustive: never = preflight;
+      throw new Error(`Unhandled preflight result: ${JSON.stringify(exhaustive)}`);
+    }
+  }
+
+  const model = preflight.model;
   const upstreamBody: Record<string, unknown> = {
     model,
-    messages,
+    messages: preflight.messages,
     stream: false,
     max_tokens: maxTokens,
   };
@@ -132,18 +178,25 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
   if (typeof body.temperature === "number") upstreamBody.temperature = body.temperature;
   if (body.response_format !== undefined) upstreamBody.response_format = body.response_format;
 
-  const upstreamBase = (process.env.AGENT_ROUTER_UPSTREAM_URL || DEFAULT_UPSTREAM).replace(/\/$/, "");
   let upstream: Response;
   try {
-    upstream = await fetchImpl(`${upstreamBase}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+    const delayed = await callWithDelayRecognition({
+      fetchImpl,
+      url: `${preflight.upstreamBase}/chat/completions`,
+      init: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${preflight.apiKey}`,
+        },
+        body: JSON.stringify(upstreamBody),
       },
-      body: JSON.stringify(upstreamBody),
+      model,
+      taskId: preflight.taskId,
     });
-  } catch {
+    upstream = delayed.response;
+  } catch (error) {
+    finishPreflightFailure(preflight.taskId);
     logUsage({
       requestId,
       ipHash,
@@ -153,7 +206,11 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
       usage: emptyUsage(),
       estimatedUsd: 0,
     });
-    return jsonError(502, "Publisher-funded router could not reach the upstream model.", "upstream_unavailable");
+    const diagnosis =
+      error instanceof DelayEscalationError
+        ? error.message
+        : "Publisher-funded router could not reach the upstream model.";
+    return jsonError(502, diagnosis, "upstream_unavailable", { "X-Preflight-Task-Id": preflight.taskId });
   }
 
   const rawUpstream = await upstream.text();
@@ -177,21 +234,40 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
   const headers = corsHeaders({
     "X-Agent-Router-Tokens": String(usage.total_tokens),
     "X-Agent-Router-Budget-Remaining-Usd": remainingUsd.toFixed(6),
+    "X-Preflight-Task-Id": preflight.taskId,
+    "X-Preflight-Ledger": "fresh",
   });
 
   if (!upstream.ok) {
+    finishPreflightFailure(preflight.taskId);
     const upstreamError = readUpstreamError(payload, rawUpstream);
-    const message = redactSecrets(upstreamError.message, apiKey, xaiApiKey);
+    const message = redactSecrets(upstreamError.message, apiKey, xaiApiKey, preflight.apiKey);
     const error: { message: string; type: "upstream_error"; upstream_code?: string } = {
       message,
       type: "upstream_error",
     };
-    if (upstreamError.code) error.upstream_code = redactSecrets(upstreamError.code, apiKey, xaiApiKey);
+    if (upstreamError.code) error.upstream_code = redactSecrets(upstreamError.code, apiKey, xaiApiKey, preflight.apiKey);
     return Response.json(
       { error },
       { status: upstream.status >= 400 ? upstream.status : 502, headers },
     );
   }
+
+  finishPreflightSuccess({
+    taskId: preflight.taskId,
+    sessionId: preflight.sessionId,
+    pipelineId: preflight.pipelineId,
+    taskType: preflight.taskType,
+    tokens: usage.total_tokens,
+    cached: {
+      status: 200,
+      body: payload,
+      headers: {
+        "X-Agent-Router-Tokens": String(usage.total_tokens),
+        "X-Agent-Router-Budget-Remaining-Usd": remainingUsd.toFixed(6),
+      },
+    },
+  });
 
   return Response.json(payload, { status: 200, headers });
 }

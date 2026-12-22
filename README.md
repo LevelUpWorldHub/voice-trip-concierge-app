@@ -47,6 +47,8 @@ Vercel env vars:
 - `XAI_API_KEY` (city pulse unless the extra-AI flag is true; also accepted by the Agents router)
 - `XAI_MODEL` (unused unless the extra-AI flag is true)
 - `AGENT_ROUTER_API_KEY` (preferred server key for the publisher-funded Agents router)
+- `PREFLIGHT_DRY_RUN` (default dry-run outside production; live probes run in production unless this is `true`)
+- `PREFLIGHT_ALERT_WEBHOOK_URL` (optional non-xAI alert hook; dry-run logs the alert instead of sending it)
 
 `vercel.json` marks the project as Next.js and publishes CORS on the agent-network JSON files. `npm run build` is the production build.
 

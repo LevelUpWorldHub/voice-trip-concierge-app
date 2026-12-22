@@ -24,6 +24,7 @@ describe("publisher-funded agent router", () => {
     delete process.env.AGENT_ROUTER_RPD_PER_IP;
     delete process.env.AGENT_ROUTER_DAILY_TOKEN_CAP;
     delete process.env.AGENT_ROUTER_DAILY_USD_CAP;
+    process.env.PREFLIGHT_DRY_RUN = "true";
     vi.restoreAllMocks();
   });
 
@@ -81,14 +82,15 @@ describe("publisher-funded agent router", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer server-secret");
 
     const logged = info.mock.calls.map((call) => JSON.parse(String(call[0])));
-    expect(logged[0]).toMatchObject({
+    const usageLog = logged.find((entry) => entry.event === "agent_router_usage");
+    expect(usageLog).toMatchObject({
       event: "agent_router_usage",
       prompt_tokens: 11,
       completion_tokens: 7,
       total_tokens: 18,
     });
-    expect(logged[0].estimated_usd).toBeGreaterThan(0);
-    expect(JSON.stringify(logged[0])).not.toMatch(/server-secret/);
+    expect(usageLog.estimated_usd).toBeGreaterThan(0);
+    expect(JSON.stringify(logged)).not.toMatch(/server-secret/);
   });
 
   it("returns 429 when the per-IP rate limit is exceeded", async () => {
