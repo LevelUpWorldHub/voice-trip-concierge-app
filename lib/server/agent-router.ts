@@ -79,7 +79,8 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
   const ipHash = hashIp(clientIp(request));
   rotateDailyIfNeeded();
 
-  const apiKey = process.env.AGENT_ROUTER_API_KEY || process.env.XAI_API_KEY;
+  const xaiApiKey = (process.env.XAI_API_KEY ?? "").trim();
+  const apiKey = (process.env.AGENT_ROUTER_API_KEY || xaiApiKey).trim();
   if (!apiKey) {
     return jsonError(503, "Publisher-funded router not configured", "router_unavailable");
   }
@@ -155,11 +156,8 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
     return jsonError(502, "Publisher-funded router could not reach the upstream model.", "upstream_unavailable");
   }
 
-  const payload = (await upstream.json().catch(() => ({}))) as {
-    usage?: Partial<Usage>;
-    choices?: unknown;
-    error?: unknown;
-  };
+  const rawUpstream = await upstream.text();
+  const payload = parseUpstreamPayload(rawUpstream);
   const usage = readUsage(payload.usage, messages, payload);
   const estimatedUsd = estimateUsd(usage);
   dailyTokensUsed += usage.total_tokens;
@@ -182,12 +180,15 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
   });
 
   if (!upstream.ok) {
-    const message =
-      typeof payload.error === "object" && payload.error && "message" in payload.error
-        ? String((payload.error as { message?: unknown }).message || "Upstream model request failed")
-        : "Upstream model request failed";
+    const upstreamError = readUpstreamError(payload, rawUpstream);
+    const message = redactSecrets(upstreamError.message, apiKey, xaiApiKey);
+    const error: { message: string; type: "upstream_error"; upstream_code?: string } = {
+      message,
+      type: "upstream_error",
+    };
+    if (upstreamError.code) error.upstream_code = redactSecrets(upstreamError.code, apiKey, xaiApiKey);
     return Response.json(
-      { error: { message, type: "upstream_error" } },
+      { error },
       { status: upstream.status >= 400 ? upstream.status : 502, headers },
     );
   }
@@ -197,6 +198,50 @@ export async function handleAgentRouterPost(request: Request, fetchImpl: typeof 
 
 function jsonError(status: number, message: string, type: string, extra?: HeadersInit): Response {
   return Response.json({ error: { message, type } }, { status, headers: corsHeaders(extra) });
+}
+
+type UpstreamPayload = {
+  usage?: Partial<Usage>;
+  choices?: unknown;
+  error?: unknown;
+  code?: unknown;
+};
+
+function parseUpstreamPayload(raw: string): UpstreamPayload {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object") return parsed as UpstreamPayload;
+  } catch {
+    // Non-JSON bodies are handled by the upstream error path.
+  }
+  return {};
+}
+
+function readUpstreamError(payload: UpstreamPayload, rawText: string): { message: string; code?: string } {
+  const topCode = typeof payload.code === "string" && payload.code ? payload.code : undefined;
+  const error = payload.error;
+  if (typeof error === "string" && error.trim()) {
+    return { message: error, code: topCode };
+  }
+  if (error && typeof error === "object") {
+    const nested = error as { message?: unknown; code?: unknown };
+    const nestedCode = typeof nested.code === "string" && nested.code ? nested.code : topCode;
+    if (typeof nested.message === "string" && nested.message) {
+      return { message: nested.message, code: nestedCode };
+    }
+  }
+  const trimmed = rawText.trim();
+  if (trimmed) return { message: trimmed, code: topCode };
+  return { message: "Upstream model request failed", code: topCode };
+}
+
+function redactSecrets(text: string, ...secrets: string[]): string {
+  let redacted = text.replace(/xai-[A-Za-z0-9_-]+/g, "[REDACTED]").replace(/Bearer\s+\S+/gi, "[REDACTED]");
+  for (const secret of secrets) {
+    if (secret) redacted = redacted.split(secret).join("[REDACTED]");
+  }
+  return redacted;
 }
 
 function clientIp(request: Request): string {
