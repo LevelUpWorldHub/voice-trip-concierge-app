@@ -43,6 +43,7 @@ flowchart TD
 | `lib/resilience.ts` | Timeout, retry with backoff, then a fallback value. |
 | `lib/seattle.ts` | Labeled sample used by the button and by failed live calls. |
 | `app/api/*` | Server proxies with a named User-Agent. The xAI key never reaches the browser. |
+| `lib/server/preflight/` | Preflight gates on the publisher-funded router: health registry, token budget, delay recognition, idempotent ledger, compression, and a hash-chained audit log. |
 | `public/runtime/` | Cognizant MVP runtime. Validates the network, runs agents, confirms writes, consents before peer fetches, and drops private context unless a field is allow-listed. |
 
 ## Agent network
@@ -50,6 +51,8 @@ flowchart TD
 `agent-manifest.json` is the public index. `voice_trip_concierge.network.json` is the front network: `front_desk` delegates to `planner_specialist`, `autonomy_watch`, and `narrator`. `links.json` points `city_notes` at the second published network. The Agents tab loads `/runtime/index.js` behavior by importing that runtime, and other sites can fetch the JSON because those files send `Access-Control-Allow-Origin: *`.
 
 The default agent router is local and free. The bring-your-own-key form is hidden unless `NEXT_PUBLIC_ENABLE_EXTRA_AI` is exactly `true`. The live site leaves that flag unset, so the Agents tab stays on the deterministic router. When the flag is on, a visitor may save an OpenAI-compatible base URL, model, and key in `localStorage`. That key is attached only to the router request. Trip planning still uses Firebase AI Logic.
+
+The publisher-funded `/api/agent-router/v1/chat/completions` path runs a preflight layer before any upstream LLM call. It compresses the prompt, checks the idempotent run ledger, estimates session and pipeline token budgets, and (outside dry-run) probes the provider key, model scope, and optional status flag. A failed gate is written to the SHA-256 audit chain, may emit a non-xAI alert, and either falls back or halts. Duplicate `Idempotency-Key` values replay the cached result. Slow or dead upstream calls retry, then reroute to `grok-3-mini-fast`, then escalate with a one-line diagnosis.
 
 ## Self-healing
 

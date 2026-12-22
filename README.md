@@ -50,6 +50,8 @@ Vercel env vars:
 - `XAI_API_KEY` (city pulse unless the extra-AI flag is true; also accepted by the Agents router)
 - `XAI_MODEL` (unused unless the extra-AI flag is true)
 - `AGENT_ROUTER_API_KEY` (preferred server key for the publisher-funded Agents router)
+- `PREFLIGHT_DRY_RUN` (default dry-run outside production; live probes run in production unless this is `true`)
+- `PREFLIGHT_ALERT_WEBHOOK_URL` (optional non-xAI alert hook; dry-run logs the alert instead of sending it)
 
 Uptime alerts, independent of xAI, use GitHub Actions secrets listed in `docs/UPTIME.md`: `RESEND_API_KEY`, `UPTIME_ALERT_EMAIL_TO`, `UPTIME_ALERT_EMAIL_FROM`, SMTP/`UPTIME_ALERT_WEBHOOK_URL`, and/or Twilio SMS vars.
 
